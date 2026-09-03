@@ -1,6 +1,7 @@
 package io.github.cpjust.testng_annotations.listeners.annotation_transformers;
 
 import io.github.cpjust.testng_annotations.annotations.DisableBetweenTimes;
+import io.github.cpjust.testng_annotations.util.TestNGMethodUtils;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.testng.IInvokedMethod;
@@ -45,7 +46,7 @@ public class DisableBetweenTimesListener extends DisableListenerBase implements 
         log.debug("Checking @DisableBetweenTimes on method {}.{}",
                 method.getTestMethod().getRealClass().getSimpleName(), method.getTestMethod().getMethodName());
 
-        boolean shouldDisable = isDisabledByAnnotation(method.getTestMethod().getConstructorOrMethod().getMethod(), true)
+        boolean shouldDisable = isDisabledByAnnotation(TestNGMethodUtils.getMethod(method.getTestMethod()), true)
                 || isDisabledByAnnotation(method.getTestMethod().getRealClass(), true);
 
         if (shouldDisable) {
