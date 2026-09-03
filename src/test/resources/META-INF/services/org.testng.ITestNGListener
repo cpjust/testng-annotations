@@ -3,3 +3,4 @@ io.github.cpjust.testng_annotations.listeners.annotation_transformers.DisableBet
 io.github.cpjust.testng_annotations.listeners.annotation_transformers.DisableBetweenTimesListener
 io.github.cpjust.testng_annotations.listeners.annotation_transformers.DisableUntilListener
 io.github.cpjust.testng_annotations.listeners.ExcludeOnEnvListener
+io.github.cpjust.testng_annotations.listeners.FailFastListener
