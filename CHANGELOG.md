@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased] - yyyy-mm-dd
 
+## [1.5.1] - 2026-11-30
+### Added
+- Added `@DisableUntil` and `DisableUntilListener` to skip tests until a specified date with an optional time zone and skip reason.
+
 ## [1.5.0] - 2026-08-28
 ### Added
 - Added a `@DisableBetweenTimes` annotation to disable tests between specific times every day, with an optional `timezone` parameter

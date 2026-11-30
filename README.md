@@ -595,6 +595,29 @@ public void silentDisableTestWithTimezone() {
 }
 ```
 
+### @DisableUntil
+
+Temporarily skips a test until a specified date, then automatically enables it on that date. This is useful for tests
+blocked by an unresolved bug: if the bug is still present when the test is re-enabled, move the end date forward.
+
+Dates must be in ISO-8601 format: `yyyy-MM-dd`. The annotation can be applied at the class or method level. It skips
+the test only when the current date in the selected time zone is before `end`; the test is enabled on the end date.
+When applied at the class level, it skips all method invocations in the class, including TestNG configuration methods
+such as `@BeforeMethod` and `@AfterMethod`. Those setup and teardown methods do not run while the class is disabled.
+
+**Parameters:**
+- `end`: The date on which the test becomes enabled again (required).
+- `timezone`: (Optional) Time zone for date calculations; defaults to the system time zone.
+- `reason`: (Optional) Message used for the `SkipException`; defaults to an empty string.
+
+```java
+@Test
+@DisableUntil(end = "2026-09-01", timezone = "UTC", reason = "Re-enable when issue #123 is fixed")
+public void testBlockedByBug() {
+    // Skipped before September 1, 2026; runs on or after that date.
+}
+```
+
 ---
 
 ## ⚠️ Annotation Combination Restrictions
@@ -628,6 +651,7 @@ public void testWithBoth(String value) { ... } // This will cause an error
 This is a single listener that combines the functionality of all the annotation transformers in this project, including
 `ExcludeOnEnvListener`, `IncludeOnEnvListener`, `CsvSourceListener`, `DisableBetweenDatesListener`, and `DisableBetweenTimesListener`.
 If you want to use all the features of this project, you can simply register this one listener instead of registering each individual listener.
+`DisableUntilListener` is an invoked-method listener, so register it separately when using `@DisableUntil`.
 
 ### ExcludeOnEnvListener
 This is the listener for TestNG tests that are annotated with `@ExcludeOnEnv`.
@@ -696,6 +720,18 @@ io.github.cpjust.testng_annotations.listeners.annotation_transformers.DisableBet
 - Both class-level and method-level annotations are checked; method-level annotations take precedence.
 - Multiple `@DisableBetweenDates` annotations on the same test are supported (repeatable annotation). If the current date falls within any of the ranges,
   the test will be disabled.
+
+### DisableUntilListener
+This is the listener for TestNG tests annotated with `@DisableUntil`. Register it in the
+`src/test/resources/META-INF/services/org.testng.ITestNGListener` file or add
+`@Listeners({DisableUntilListener.class})` to the test class.
+
+**Behavior:**
+- Tests are skipped with a `SkipException` whose message is the annotation's `reason`.
+- Method-level annotations skip that method's invocation. A class-level annotation skips every method invocation in
+  the class, including `@Before*` and `@After*` configuration methods; setup and teardown do not run.
+- The test is skipped while the current local date is before `end`, and is enabled starting on `end`.
+- The specified time zone is used for date calculations; if omitted, the system default time zone is used.
 
 ### ValueSourceListener
 This is the listener for TestNG tests that are annotated with `@ValueSource`, `@NullSource`, `@EmptySource` and `@NullAndEmptySource`.
