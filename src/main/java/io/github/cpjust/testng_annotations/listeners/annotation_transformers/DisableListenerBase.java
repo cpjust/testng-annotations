@@ -2,23 +2,19 @@ package io.github.cpjust.testng_annotations.listeners.annotation_transformers;
 
 import lombok.extern.slf4j.Slf4j;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Predicate;
 
 /**
- * Provides shared clock, time-zone, and annotation lookup behavior for disable listeners.
+ * Provides shared clock and time-zone handling for disable listeners.
  */
 @Slf4j
-abstract class DisableListenerBase {
+abstract class DisableListenerBase implements IAnnotationFinder {
     private final Clock clock;
 
     /**
@@ -61,48 +57,6 @@ abstract class DisableListenerBase {
      */
     protected LocalTime getCurrentTime(String timezoneString) {
         return getCurrentDateTime(timezoneString).toLocalTime();
-    }
-
-    /**
-     * Finds the first class-level annotation matching the provided predicate.
-     *
-     * @param clazz The class to inspect.
-     * @param annotationType The annotation type to find.
-     * @param matcher The predicate that determines whether an annotation matches.
-     * @param <A> The annotation type.
-     * @return The first matching annotation, or null if none match.
-     */
-    protected <A extends Annotation> A findMatchingAnnotation(
-            Class<?> clazz, Class<A> annotationType, Predicate<A> matcher) {
-        if (clazz == null) {
-            return null;
-        }
-
-        return Arrays.stream(clazz.getAnnotationsByType(annotationType))
-                .filter(matcher)
-                .findFirst()
-                .orElse(null);
-    }
-
-    /**
-     * Finds the first method-level annotation matching the provided predicate.
-     *
-     * @param method The method to inspect.
-     * @param annotationType The annotation type to find.
-     * @param matcher The predicate that determines whether an annotation matches.
-     * @param <A> The annotation type.
-     * @return The first matching annotation, or null if none match.
-     */
-    protected <A extends Annotation> A findMatchingAnnotation(
-            Method method, Class<A> annotationType, Predicate<A> matcher) {
-        if (method == null) {
-            return null;
-        }
-
-        return Arrays.stream(method.getAnnotationsByType(annotationType))
-                .filter(matcher)
-                .findFirst()
-                .orElse(null);
     }
 
     /**
