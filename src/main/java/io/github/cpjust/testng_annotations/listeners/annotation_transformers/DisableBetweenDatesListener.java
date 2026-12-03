@@ -11,16 +11,9 @@ import org.testng.annotations.ITestAnnotation;
 
 import java.lang.reflect.Method;
 import java.time.Clock;
-import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * TestNG annotation listener that disables @Test methods when the current date falls inside any configured
@@ -28,9 +21,8 @@ import java.util.stream.Collectors;
  * on the TestNG annotation.
  */
 @Slf4j
-public class DisableBetweenDatesListener implements IInvokedMethodListener {
+public class DisableBetweenDatesListener extends DisableListenerBase implements IInvokedMethodListener {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
-    private final Clock clock;
 
     /**
      * Public no-arg constructor used by TestNG; uses system default clock.
@@ -43,7 +35,7 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
      * Package-private constructor for unit tests to inject a fixed clock.
      */
     DisableBetweenDatesListener(Clock clock) {
-        this.clock = Objects.requireNonNull(clock, "clock");
+        super(clock);
     }
 
     @Override
@@ -86,34 +78,6 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
     }
 
     /**
-     * Retrieves the list of @DisableBetweenDates annotations on the given class that match the throwSkipException value.
-     *
-     * @param testClass         The class to check for annotations.
-     * @param withSkipException Whether to filter for annotations that throw SkipException (true) or those that set enabled=false (false).
-     * @return A list of matching @DisableBetweenDates annotations, or an empty list if none are found.
-     */
-    private List<DisableBetweenDates> getDisableBetweenDatesAnnotations(@NonNull Class<?> testClass, boolean withSkipException) {
-        DisableBetweenDates[] methodAnnotations = testClass.getAnnotationsByType(DisableBetweenDates.class);
-        return Arrays.stream(methodAnnotations)
-                .filter(annotation -> annotation.throwSkipException() == withSkipException)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Retrieves the list of @DisableBetweenDates annotations on the given method that match the throwSkipException value.
-     *
-     * @param method            The method to check for annotations.
-     * @param withSkipException Whether to filter for annotations that throw SkipException (true) or those that set enabled=false (false).
-     * @return A list of matching @DisableBetweenDates annotations, or an empty list if none are found.
-     */
-    private List<DisableBetweenDates> getDisableBetweenDatesAnnotations(@NonNull Method method, boolean withSkipException) {
-        DisableBetweenDates[] methodAnnotations = method.getAnnotationsByType(DisableBetweenDates.class);
-        return Arrays.stream(methodAnnotations)
-                .filter(annotation -> annotation.throwSkipException() == withSkipException)
-                .collect(Collectors.toList());
-    }
-
-    /**
      * Checks if the given class has any @DisableBetweenDates annotations that match the current date.
      *
      * @param clazz             The class to check for annotations.
@@ -121,21 +85,8 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
      * @return True if any matching annotation is found, false otherwise.
      */
     private boolean isDisabledByAnnotation(Class<?> clazz, boolean withSkipException) {
-        if (clazz == null) {
-            return false;
-        }
-
-        List<DisableBetweenDates> classAnnotations = getDisableBetweenDatesAnnotations(clazz, withSkipException);
-
-        if (!classAnnotations.isEmpty()) {
-            log.debug("Class {} has @DisableBetweenDates annotations with throwSkipException={}, checking if any match",
-                    clazz.getSimpleName(), withSkipException);
-
-            return classAnnotations.stream()
-                    .anyMatch(this::isNowInRange);
-        }
-
-        return false;
+        return findMatchingAnnotation(clazz, DisableBetweenDates.class,
+                annotation -> (annotation.throwSkipException() == withSkipException) && isNowInRange(annotation)) != null;
     }
 
     /**
@@ -146,21 +97,8 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
      * @return True if any matching annotation is found, false otherwise.
      */
     private boolean isDisabledByAnnotation(Method method, boolean withSkipException) {
-        if (method == null) {
-            return false;
-        }
-
-        List<DisableBetweenDates> methodAnnotations = getDisableBetweenDatesAnnotations(method, withSkipException);
-
-        if (!methodAnnotations.isEmpty()) {
-            log.debug("Method {}.{} has @DisableBetweenDates annotations with throwSkipException={}, checking if any match",
-                    method.getDeclaringClass().getSimpleName(), method.getName(), withSkipException);
-
-            return methodAnnotations.stream()
-                    .anyMatch(this::isNowInRange);
-        }
-
-        return false;
+        return findMatchingAnnotation(method, DisableBetweenDates.class,
+                annotation -> (annotation.throwSkipException() == withSkipException) && isNowInRange(annotation)) != null;
     }
 
     /**
@@ -172,12 +110,7 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
      * @throws IllegalArgumentException If the end date is before the start date or if the timezone is invalid.
      */
     private boolean isNowInRange(@NonNull DisableBetweenDates annotation) {
-        ZoneId zone = parseTimezone(annotation.timezone());
-
-        // Use the clock to get the current date in the specified timezone, to allow for testing with a fixed clock.
-        ZonedDateTime zdt = ZonedDateTime.now(clock);
-        ZonedDateTime zonedNow = zdt.withZoneSameInstant(zone);
-        LocalDate now = zonedNow.toLocalDate();
+        LocalDate now = getCurrentDate(annotation.timezone());
 
         LocalDate start = LocalDate.parse(annotation.start().trim(), FORMATTER);
         LocalDate end = LocalDate.parse(annotation.end().trim(), FORMATTER);
@@ -197,26 +130,4 @@ public class DisableBetweenDatesListener implements IInvokedMethodListener {
         return (!now.isBefore(start)) && (!now.isAfter(end));
     }
 
-    /**
-     * Parses the timezone string and returns the corresponding ZoneId. If the string is null or blank, returns the system default timezone.
-     *
-     * @param timezoneString The timezone string to parse.
-     * @return The corresponding ZoneId, or the system default if the string is null or blank.
-     * @throws IllegalArgumentException If the timezone string is not a valid timezone ID.
-     */
-    private ZoneId parseTimezone(String timezoneString) {
-        if ((timezoneString == null) || timezoneString.isBlank()) {
-            log.debug("No timezone specified in @DisableBetweenDates annotation, using system default timezone");
-            return clock.getZone();
-        }
-
-        try {
-            ZoneId zoneId = ZoneId.of(timezoneString.trim());
-            log.debug("Parsed timezone '{}' into ZoneId '{}'", timezoneString, zoneId);
-            return zoneId;
-        } catch (DateTimeException e) {
-            throw new IllegalArgumentException(
-                    String.format("Invalid timezone: '%s'", timezoneString), e);
-        }
-    }
 }

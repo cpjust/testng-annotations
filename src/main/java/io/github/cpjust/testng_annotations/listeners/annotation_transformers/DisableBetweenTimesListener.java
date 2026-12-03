@@ -11,16 +11,9 @@ import org.testng.annotations.ITestAnnotation;
 
 import java.lang.reflect.Method;
 import java.time.Clock;
-import java.time.DateTimeException;
 import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * TestNG annotation listener that disables @Test methods when the current time falls inside any configured
@@ -30,9 +23,8 @@ import java.util.stream.Collectors;
  * <p>This listener is thread-safe and stateless, making it suitable for parallel test execution.</p>
  */
 @Slf4j
-public class DisableBetweenTimesListener implements IInvokedMethodListener {
+public class DisableBetweenTimesListener extends DisableListenerBase implements IInvokedMethodListener {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_TIME;
-    private final Clock clock;
 
     /**
      * Public no-arg constructor used by TestNG; uses system default clock.
@@ -45,7 +37,7 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
      * Package-private constructor for unit tests to inject a fixed clock.
      */
     DisableBetweenTimesListener(Clock clock) {
-        this.clock = Objects.requireNonNull(clock, "clock");
+        super(clock);
     }
 
     @Override
@@ -90,41 +82,6 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
     }
 
     /**
-     * Filters the provided annotations to only include those matching the throwSkipException value.
-     *
-     * @param annotations       The annotations to filter.
-     * @param withSkipException Whether to filter for annotations that throw SkipException (true) or those that set enabled=false (false).
-     * @return A list of matching @DisableBetweenTimes annotations.
-     */
-    private List<DisableBetweenTimes> filterAnnotations(DisableBetweenTimes[] annotations, boolean withSkipException) {
-        return Arrays.stream(annotations)
-                .filter(annotation -> annotation.throwSkipException() == withSkipException)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Retrieves the list of @DisableBetweenTimes annotations on the given class that match the throwSkipException value.
-     *
-     * @param testClass         The class to check for annotations.
-     * @param withSkipException Whether to filter for annotations that throw SkipException (true) or those that set enabled=false (false).
-     * @return A list of matching @DisableBetweenTimes annotations, or an empty list if none are found.
-     */
-    private List<DisableBetweenTimes> getDisableBetweenTimesAnnotations(@NonNull Class<?> testClass, boolean withSkipException) {
-        return filterAnnotations(testClass.getAnnotationsByType(DisableBetweenTimes.class), withSkipException);
-    }
-
-    /**
-     * Retrieves the list of @DisableBetweenTimes annotations on the given method that match the throwSkipException value.
-     *
-     * @param method            The method to check for annotations.
-     * @param withSkipException Whether to filter for annotations that throw SkipException (true) or those that set enabled=false (false).
-     * @return A list of matching @DisableBetweenTimes annotations, or an empty list if none are found.
-     */
-    private List<DisableBetweenTimes> getDisableBetweenTimesAnnotations(@NonNull Method method, boolean withSkipException) {
-        return filterAnnotations(method.getAnnotationsByType(DisableBetweenTimes.class), withSkipException);
-    }
-
-    /**
      * Checks if the given class has any @DisableBetweenTimes annotations that match the current time.
      *
      * @param clazz             The class to check for annotations.
@@ -132,24 +89,8 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
      * @return True if any matching annotation is found, false otherwise.
      */
     private boolean isDisabledByAnnotation(Class<?> clazz, boolean withSkipException) {
-        if (clazz == null) {
-            return false;
-        }
-
-        List<DisableBetweenTimes> classAnnotations = getDisableBetweenTimesAnnotations(clazz, withSkipException);
-
-        if (!classAnnotations.isEmpty()) {
-            log.debug("Class {} has @DisableBetweenTimes annotations with throwSkipException={}, checking if any match",
-                    clazz.getSimpleName(), withSkipException);
-
-            return classAnnotations.stream()
-                    .anyMatch(this::isNowInRange);
-        } else {
-            log.debug("Class {} does not have any @DisableBetweenTimes annotations with throwSkipException={}",
-                    clazz.getSimpleName(), withSkipException);
-        }
-
-        return false;
+        return findMatchingAnnotation(clazz, DisableBetweenTimes.class,
+                annotation -> (annotation.throwSkipException() == withSkipException) && isNowInRange(annotation)) != null;
     }
 
     /**
@@ -160,24 +101,8 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
      * @return True if any matching annotation is found, false otherwise.
      */
     private boolean isDisabledByAnnotation(Method method, boolean withSkipException) {
-        if (method == null) {
-            return false;
-        }
-
-        List<DisableBetweenTimes> methodAnnotations = getDisableBetweenTimesAnnotations(method, withSkipException);
-
-        if (!methodAnnotations.isEmpty()) {
-            log.debug("Method {}.{} has @DisableBetweenTimes annotations with throwSkipException={}, checking if any match",
-                    method.getDeclaringClass().getSimpleName(), method.getName(), withSkipException);
-
-            return methodAnnotations.stream()
-                    .anyMatch(this::isNowInRange);
-        } else {
-            log.debug("Method {}.{} does not have any @DisableBetweenTimes annotations with throwSkipException={}",
-                    method.getDeclaringClass().getSimpleName(), method.getName(), withSkipException);
-        }
-
-        return false;
+        return findMatchingAnnotation(method, DisableBetweenTimes.class,
+                annotation -> (annotation.throwSkipException() == withSkipException) && isNowInRange(annotation)) != null;
     }
 
     /**
@@ -189,12 +114,7 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
      * @throws IllegalArgumentException If the end time is before the start time or if the timezone is invalid.
      */
     private boolean isNowInRange(@NonNull DisableBetweenTimes annotation) {
-        ZoneId zone = parseTimezone(annotation.timezone());
-
-        // Use the clock to get the current time in the specified timezone, to allow for testing with a fixed clock.
-        ZonedDateTime zdt = ZonedDateTime.now(clock);
-        ZonedDateTime zonedNow = zdt.withZoneSameInstant(zone);
-        LocalTime now = zonedNow.toLocalTime();
+        LocalTime now = getCurrentTime(annotation.timezone());
 
         LocalTime start = LocalTime.parse(annotation.start().trim(), FORMATTER);
         LocalTime end = LocalTime.parse(annotation.end().trim(), FORMATTER);
@@ -207,25 +127,5 @@ public class DisableBetweenTimesListener implements IInvokedMethodListener {
 
         // inclusive range
         return (!now.isBefore(start)) && (!now.isAfter(end));
-    }
-
-    /**
-     * Parses the timezone string and returns the corresponding ZoneId. If the string is null or blank, returns the clock's timezone.
-     *
-     * @param timezoneString The timezone string to parse.
-     * @return The corresponding ZoneId, or the clock's zone if the string is null or blank.
-     * @throws IllegalArgumentException If the timezone string is not a valid timezone ID.
-     */
-    private ZoneId parseTimezone(String timezoneString) {
-        if ((timezoneString == null) || timezoneString.isBlank()) {
-            return clock.getZone();
-        }
-
-        try {
-            return ZoneId.of(timezoneString.trim());
-        } catch (DateTimeException e) {
-            throw new IllegalArgumentException(
-                    String.format("Invalid timezone: '%s'", timezoneString), e);
-        }
     }
 }
