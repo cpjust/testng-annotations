@@ -6,11 +6,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased] - yyyy-mm-dd
 
-## [1.6.0] - 2026-11-20
+## [1.6.0] - 2026-12-02
 ### Added
 - Added a `@FailFast` annotation and `FailFastListener` to skip all later TestNG methods when a `@BeforeSuite` or other annotated method fails, even when `alwaysRun = true` is set.
 
-## [1.5.1] - 2026-11-30
+## [1.5.1] - 2026-12-02
 ### Added
 - Added `@DisableUntil` and `DisableUntilListener` to skip tests until a specified date with an optional time zone and skip reason.
 

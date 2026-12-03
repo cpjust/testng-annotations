@@ -33,17 +33,6 @@ public class TestNGAttributeUtils {
     }
 
     /**
-     * Returns the name of the suite associated with the test context.
-     *
-     * @param context The executing TestNG context.
-     * @return The name of the enclosing suite, or null when unavailable.
-     */
-    public static String suiteNameFor(ITestContext context) {
-        ISuite suite = suiteFor(context);
-        return (suite == null) ? null : suite.getName();
-    }
-
-    /**
      * Determines whether the supplied method has a valid TestNG method.
      *
      * @param method The method to check.
